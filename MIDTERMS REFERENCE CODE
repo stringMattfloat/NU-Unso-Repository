@@ -1,0 +1,658 @@
+package MIdetermReview;
+
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.FileReader;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Scanner;
+
+/**
+ * StudentRecordsSlides: built from the Week 1 to Week 6 slides, plus typed input.
+ *
+ *   Week 1        sequence, selection (if / else-if / else, &&, ||, !), iteration (for, while,
+ *                 do-while), switch, one-dimensional arrays
+ *   Week 2 Topic 2  ArrayList: add, get, set, remove(index), size, contains, isEmpty,
+ *                 indexOf, clear; generics; Integer wrapper; autoboxing / unboxing
+ *   Week 3        FileWriter, FileReader, IOException, try-with-resources,
+ *                 BufferedWriter (write, newLine, flush), BufferedReader (readLine, null)
+ *   Week 4-5      methods: void / value-returning, parameterized / non-parameterized, static
+ *   Week 5        method overloading (different number of parameters, different types)
+ *   Week 6        recursion: base case, recursive case
+ *
+ * TWO KINDS OF INPUT
+ *   Part A  PROGRAM INPUT: the program supplies the values itself (array initializers and
+ *           values written in the method calls). The Week 2 slide calls this "initialized".
+ *   Part B  USER INPUT: the user types the values.
+ *
+ * NOT in the slides (added because the program needs typed input and a score file):
+ *   Scanner, nextLine, Integer.parseInt, NumberFormatException, the String methods
+ *   trim / isEmpty / equals, Math.round, and two static variables (sc and unsaved).
+ *
+ * If this file is not inside a package, delete the first line.
+ */
+public class StudentRecordsSlides {
+
+    // =====================================================================
+    //  STATIC VARIABLES: shared by every method in the class
+    // =====================================================================
+
+    static Scanner sc = new Scanner(System.in);   // reads what the user types
+    static boolean unsaved = false;               // true when the lists changed since the last save
+
+    // =====================================================================
+    //  METHODS (Week 4-5): the four combinations
+    // =====================================================================
+
+    // 1. void + non-parameterized
+    static void showTitle() {
+        System.out.println("=== STUDENT RECORDS ===");
+    }
+
+    // 2. void + parameterized
+    static void showHeading(String text) {
+        System.out.println();
+        System.out.println("--- " + text + " ---");
+    }
+
+    // 3. value-returning + non-parameterized (like the slide's getPassingScore)
+    static int getPassingScore() {
+        return 75;
+    }
+
+    static String getDataFileName() {
+        return "students.txt";
+    }
+
+    static String getReportFileName() {
+        return "report.txt";
+    }
+
+    // 4. value-returning + parameterized: if / else-if / else ladder (Week 1 selection)
+    static String getRemark(int score) {
+        if (score >= 90) {
+            return "Excellent";
+        } else if (score >= getPassingScore()) {
+            return "Passed";
+        } else {
+            return "Needs improvement";
+        }
+    }
+
+    static boolean isValidScore(int score) {
+        return score >= 0 && score <= 100;
+    }
+
+    // =====================================================================
+    //  METHOD OVERLOADING (Week 5): same name, different parameter lists
+    // =====================================================================
+
+    // Overload by NUMBER of parameters
+    static void showRecord(String name, int score) {
+        System.out.println(name + " - " + score + " (" + getRemark(score) + ")");
+    }
+
+    static void showRecord(int number, String name, int score) {
+        System.out.println(number + ". " + name + " - " + score + " (" + getRemark(score) + ")");
+    }
+
+    // Overload by TYPE of parameter
+    static void showResult(String label, int result) {
+        System.out.println(label + result);
+    }
+
+    static void showResult(String label, double result) {
+        System.out.printf("%s%.2f%n", label, result);
+    }
+
+    // =====================================================================
+    //  USER INPUT HELPERS (use the static Scanner)
+    // =====================================================================
+
+    // Keeps asking until the user types something (do-while runs at least once)
+    static String readText(String prompt) {
+        String text;
+        do {
+            System.out.print(prompt);
+            text = sc.nextLine().trim();
+            if (text.isEmpty()) {
+                System.out.println("Please type something.");
+            }
+        } while (text.isEmpty());
+        return text;
+    }
+
+    // OVERLOAD 1: any whole number. nextLine() reads text, parseInt converts it.
+    static int readInt(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            try {
+                return Integer.parseInt(sc.nextLine().trim());
+            } catch (NumberFormatException e) {
+                System.out.println("Please type a whole number.");
+            }
+        }
+    }
+
+    // OVERLOAD 2: a whole number from min to max (different number of parameters)
+    static int readInt(String prompt, int min, int max) {
+        int value;
+        do {
+            value = readInt(prompt);
+            if (value < min || value > max) {
+                System.out.println("Please type a number from " + min + " to " + max + ".");
+            }
+        } while (value < min || value > max);
+        return value;
+    }
+
+    // =====================================================================
+    //  MENU
+    // =====================================================================
+
+    static void showMenu() {
+        System.out.println();
+        System.out.println("---------- MENU ----------");
+        System.out.println("1. Add student");
+        System.out.println("2. View all students");
+        System.out.println("3. Search");
+        System.out.println("4. Update a score");
+        System.out.println("5. Remove a student");
+        System.out.println("6. Summary");
+        System.out.println("7. Save to file");
+        System.out.println("8. Load from file");
+        System.out.println("9. Export report");
+        System.out.println("10. Recursion lab");
+        System.out.println("0. Exit");
+    }
+
+    // =====================================================================
+    //  ADD, VIEW, SEARCH, UPDATE, REMOVE (ArrayList methods in action)
+    //  Each one has TWO versions (overloading by number of parameters):
+    //    (names, scores)              asks the USER to type the values, then calls
+    //    (names, scores, values...)   the version that takes the values as arguments
+    //  Part A calls the second version (program input). The menu calls the first (user input).
+    // =====================================================================
+
+    static void viewAll(ArrayList<String> names, ArrayList<Integer> scores) {
+        if (names.isEmpty()) {
+            System.out.println("No students yet. Choose 1 to add one or 8 to load the file.");
+            return;                                   // void method exits early with return;
+        }
+        for (int i = 0; i < names.size(); i++) {
+            showRecord(i + 1, names.get(i), scores.get(i));   // 3-parameter overload
+        }
+        System.out.println("Total students: " + names.size());
+    }
+
+    // ----- add -----
+    static void addStudent(ArrayList<String> names, ArrayList<Integer> scores) {
+        String name = readText("Student name: ");
+        int score = readInt("Score (0 to 100): ");
+        addStudent(names, scores, name, score);
+    }
+
+    static void addStudent(ArrayList<String> names, ArrayList<Integer> scores,
+                           String name, int score) {
+        if (names.contains(name)) {
+            System.out.println(name + " is already in the list. Use Update to change the score.");
+            return;
+        }
+        if (!isValidScore(score)) {                   // ! (NOT) from the Week 1 slide
+            System.out.println(score + " is not a valid score (0 to 100).");
+            return;
+        }
+        names.add(name);                              // add to BOTH lists
+        scores.add(score);                            // int is autoboxed to Integer
+        unsaved = true;
+        System.out.println("Added " + name + ". Total students: " + names.size());
+    }
+
+    // ----- search -----
+    static void searchStudent(ArrayList<String> names, ArrayList<Integer> scores) {
+        if (names.isEmpty()) {
+            System.out.println("Nothing to search. The list is empty.");
+            return;
+        }
+        searchStudent(names, scores, readText("Name to search: "));
+    }
+
+    static void searchStudent(ArrayList<String> names, ArrayList<Integer> scores, String name) {
+        if (names.contains(name)) {
+            int index = names.indexOf(name);
+            showRecord(names.get(index), scores.get(index));  // 2-parameter overload
+        } else {
+            System.out.println(name + " was not found.");
+        }
+    }
+
+    // ----- update -----
+    static void updateScore(ArrayList<String> names, ArrayList<Integer> scores) {
+        if (names.isEmpty()) {
+            System.out.println("The list is empty.");
+            return;
+        }
+        String name = readText("Name of the student to update: ");
+        int newScore = readInt("New score (0 to 100): ");
+        updateScore(names, scores, name, newScore);
+    }
+
+    static void updateScore(ArrayList<String> names, ArrayList<Integer> scores,
+                            String name, int newScore) {
+        if (!names.contains(name)) {
+            System.out.println(name + " was not found.");
+            return;
+        }
+        if (!isValidScore(newScore)) {
+            System.out.println(newScore + " is not a valid score (0 to 100).");
+            return;
+        }
+        int index = names.indexOf(name);
+        scores.set(index, newScore);                  // set() replaces the item at that index
+        unsaved = true;
+        System.out.println("Updated " + name + " to " + newScore + ".");
+    }
+
+    // ----- remove -----
+    static void removeStudent(ArrayList<String> names, ArrayList<Integer> scores) {
+        if (names.isEmpty()) {
+            System.out.println("The list is empty.");
+            return;
+        }
+        removeStudent(names, scores, readText("Name of the student to remove: "));
+    }
+
+    static void removeStudent(ArrayList<String> names, ArrayList<Integer> scores, String name) {
+        if (names.contains(name)) {
+            int index = names.indexOf(name);
+            names.remove(index);                      // remove(index): remove by position
+            scores.remove(index);                     // same position in the other list
+            unsaved = true;
+            System.out.println("Removed " + name + ".");
+        } else {
+            System.out.println(name + " was not found.");
+        }
+    }
+
+    // =====================================================================
+    //  SUMMARY METHODS (value-returning + parameterized)
+    // =====================================================================
+
+    // OVERLOAD 1: total using a loop
+    static int calculateTotal(ArrayList<Integer> scores) {
+        int total = 0;
+        for (int i = 0; i < scores.size(); i++) {
+            total += scores.get(i);                   // Integer is unboxed to int
+        }
+        return total;
+    }
+
+    static double calculateAverage(ArrayList<Integer> scores) {
+        if (scores.isEmpty()) {
+            return 0;
+        }
+        return (double) calculateTotal(scores) / scores.size();   // casting avoids integer division
+    }
+
+    // "Find the highest score" pattern from Week 1, written for an ArrayList
+    static int findHighest(ArrayList<Integer> scores) {
+        if (scores.isEmpty()) {
+            return 0;
+        }
+        int highest = scores.get(0);
+        for (int i = 1; i < scores.size(); i++) {
+            if (scores.get(i) > highest) {
+                highest = scores.get(i);
+            }
+        }
+        return highest;
+    }
+
+    static int countPassed(ArrayList<Integer> scores) {
+        int count = 0;
+        for (int i = 0; i < scores.size(); i++) {
+            if (scores.get(i) >= getPassingScore()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    static void showSummary(ArrayList<String> names, ArrayList<Integer> scores) {
+        if (names.isEmpty()) {
+            System.out.println("No data to summarize.");
+            return;
+        }
+        showResult("Number of students: ", names.size());
+        showResult("Passing score: ", getPassingScore());
+        showResult("Total: ", calculateTotal(scores));
+        showResult("Average: ", calculateAverage(scores));        // double version
+        showResult("Highest: ", findHighest(scores));
+        showResult("Passed: ", countPassed(scores));
+    }
+
+    // =====================================================================
+    //  FILE HANDLING (Week 3)
+    //  students.txt holds TWO lines per student:  the name, then the score.
+    // =====================================================================
+
+    // BufferedWriter wraps FileWriter. write(), newLine(), flush(). Returns true if it worked.
+    static boolean saveToFile(ArrayList<String> names, ArrayList<Integer> scores) {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(getDataFileName()))) {
+            for (int i = 0; i < names.size(); i++) {
+                writer.write(names.get(i));
+                writer.newLine();                     // line separator in the file
+                writer.write(scores.get(i) + "");     // "" makes it a String: write(int) would
+                writer.newLine();                     // write a CHARACTER, not the number
+            }
+            writer.flush();                           // send buffered data to the FileWriter
+            unsaved = false;
+            System.out.println("Saved " + names.size() + " record(s) to " + getDataFileName() + ".");
+            return true;
+        } catch (IOException e) {
+            System.out.println("Could not save: " + e.getMessage());
+            return false;
+        }
+    }
+
+    // BufferedReader wraps FileReader. readLine() returns null at the end of the file.
+    // Returns the number of students loaded, or -1 if the file could not be read.
+    static int loadFromFile(ArrayList<String> names, ArrayList<Integer> scores) {
+        ArrayList<String> loadedNames = new ArrayList<>();
+        ArrayList<Integer> loadedScores = new ArrayList<>();
+
+        try (BufferedReader reader = new BufferedReader(new FileReader(getDataFileName()))) {
+            String nameLine;
+            while ((nameLine = reader.readLine()) != null) {
+                String scoreLine = reader.readLine();         // the score is on the next line
+                if (scoreLine == null) {
+                    System.out.println("Skipped an incomplete record: " + nameLine);
+                } else {
+                    try {
+                        int score = Integer.parseInt(scoreLine.trim());
+                        if (isValidScore(score)) {
+                            loadedNames.add(nameLine);
+                            loadedScores.add(score);
+                        } else {
+                            System.out.println("Skipped a score out of range for " + nameLine);
+                        }
+                    } catch (NumberFormatException e) {
+                        System.out.println("Skipped a bad score for " + nameLine);
+                    }
+                }
+            }
+        } catch (IOException e) {                             // missing file, wrong path, ...
+            System.out.println("Could not load: " + e.getMessage());
+            return -1;
+        }
+
+        // Replace the current data only after the whole file was read successfully
+        names.clear();
+        scores.clear();
+        for (int i = 0; i < loadedNames.size(); i++) {
+            names.add(loadedNames.get(i));
+            scores.add(loadedScores.get(i));
+        }
+        unsaved = false;
+        return names.size();
+    }
+
+    // Asks first when loading would replace unsaved changes
+    static void loadMenu(ArrayList<String> names, ArrayList<Integer> scores) {
+        if (unsaved) {
+            String answer = readText("You have unsaved changes. Loading will replace them. Continue? (y/n): ");
+            if (!answer.equals("y")) {
+                System.out.println("Load cancelled.");
+                return;
+            }
+        }
+        int count = loadFromFile(names, scores);
+        if (count >= 0) {
+            System.out.println("Loaded " + count + " record(s) from " + getDataFileName() + ".");
+        }
+    }
+
+    // FileWriter used directly: a readable report. "\n" is the line break.
+    static void exportReport(ArrayList<String> names, ArrayList<Integer> scores) {
+        if (names.isEmpty()) {
+            System.out.println("Nothing to export. The list is empty.");
+            return;
+        }
+        try (FileWriter writer = new FileWriter(getReportFileName())) {
+            writer.write("STUDENT REPORT\n");
+            writer.write("==============\n");
+            for (int i = 0; i < names.size(); i++) {
+                writer.write((i + 1) + ". " + names.get(i) + " - " + scores.get(i)
+                        + " (" + getRemark(scores.get(i)) + ")\n");
+            }
+            writer.write("\n");
+            writer.write("Students: " + names.size() + "\n");
+            writer.write("Average : " + Math.round(calculateAverage(scores) * 100) / 100.0 + "\n");
+            writer.write("Highest : " + findHighest(scores) + "\n");
+            writer.write("Passed  : " + countPassed(scores) + "\n");
+            System.out.println("Report written to " + getReportFileName() + ".");
+        } catch (IOException e) {
+            System.out.println("Could not write the report: " + e.getMessage());
+        }
+    }
+
+    // Exit: offers to save unsaved changes. Returns 0 to exit, or -1 to stay in the menu.
+    static int confirmExit(ArrayList<String> names, ArrayList<Integer> scores) {
+        if (!unsaved) {
+            return 0;
+        }
+        String answer = readText("You have unsaved changes. Save before exiting? (y/n/c to cancel): ");
+        if (answer.equals("c")) {
+            System.out.println("Exit cancelled.");
+            return -1;                                // -1 keeps the menu loop running
+        }
+        if (answer.equals("y")) {
+            return saveToFile(names, scores) ? 0 : -1;    // stay if saving failed
+        }
+        return 0;                                     // exit without saving
+    }
+
+    // ----- small file helpers used by Part A -----
+
+    // Reads every line into an ArrayList
+    static ArrayList<String> readFromFile(String fileName) {
+        ArrayList<String> lines = new ArrayList<>();
+        try (BufferedReader reader = new BufferedReader(new FileReader(fileName))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                lines.add(line);
+            }
+        } catch (IOException e) {
+            System.out.println("File error: " + e.getMessage());
+        }
+        return lines;
+    }
+
+    // FileWriter with the second argument true = append mode (it does not overwrite)
+    static void appendToFile(String fileName, String text) {
+        try (FileWriter writer = new FileWriter(fileName, true)) {
+            writer.write(text + "\n");
+            System.out.println("New text added to " + fileName + ".");
+        } catch (IOException e) {
+            System.out.println("Unable to update file: " + e.getMessage());
+        }
+    }
+
+    // FileReader + FileWriter: read() returns an int, -1 means end of file
+    static void copyInUppercase(String sourceName, String copyName) {
+        try (FileReader reader = new FileReader(sourceName);
+             FileWriter writer = new FileWriter(copyName)) {
+            int ch;
+            while ((ch = reader.read()) != -1) {
+                char letter = (char) ch;              // cast the int back to a character
+                writer.write(Character.toUpperCase(letter));
+            }
+            System.out.println("Uppercase copy created: " + copyName);
+        } catch (IOException e) {
+            System.out.println("File processing error: " + e.getMessage());
+        }
+    }
+
+    static void showLines(ArrayList<String> lines) {
+        for (String line : lines) {                   // enhanced for loop
+            System.out.println("   " + line);
+        }
+    }
+
+    // =====================================================================
+    //  RECURSION (Week 6): every one needs a base case and a recursive case
+    // =====================================================================
+
+    static void countdown(int n) {
+        if (n == 0) {                                 // base case
+            System.out.println("Go!");
+        } else {
+            System.out.println(n);
+            countdown(n - 1);                         // recursive case
+        }
+    }
+
+    static int factorial(int n) {
+        if (n <= 1) {                                 // base case
+            return 1;
+        }
+        return n * factorial(n - 1);                  // recursive case
+    }
+
+    static int sum(int n) {
+        if (n == 0) {                                 // base case
+            return 0;
+        }
+        return n + sum(n - 1);                        // recursive case
+    }
+
+    // OVERLOAD 2 of calculateTotal (different number of parameters), solved by recursion
+    static int calculateTotal(ArrayList<Integer> scores, int index) {
+        if (index == scores.size()) {                 // base case: past the last item
+            return 0;
+        }
+        return scores.get(index) + calculateTotal(scores, index + 1);   // recursive case
+    }
+
+    // The limits keep the recursion safe: countdown and sum stop only at 0, and
+    // factorial(13) is too big for an int.
+    static void recursionLab(ArrayList<Integer> scores) {
+        int n = readInt("Countdown from (0 to 10): ", 0, 10);
+        countdown(n);
+
+        int f = readInt("Factorial of (0 to 12): ", 0, 12);
+        System.out.println(f + "! = " + factorial(f));
+
+        int s = readInt("Sum from 1 to (0 to 100): ", 0, 100);
+        System.out.println("sum(" + s + ") = " + sum(s));
+
+        System.out.println("Total of scores (recursive): " + calculateTotal(scores, 0));
+        System.out.println("Total of scores (loop)     : " + calculateTotal(scores));
+    }
+
+    // =====================================================================
+    //  MAIN: all user-defined methods are above it, in the same class
+    // =====================================================================
+
+    public static void main(String[] args) {
+        showTitle();
+
+        ArrayList<String> names = new ArrayList<>();      // student names
+        ArrayList<Integer> scores = new ArrayList<>();    // scores (wrapper type Integer)
+
+        // =================================================================
+        //  PART A: PROGRAM INPUT (the program supplies the values)
+        // =================================================================
+
+        // ---------- Week 1: arrays fill the ArrayLists ----------
+        showHeading("A1. Arrays and ArrayLists");
+        String[] starterNames = {"Ana Santos", "Ben Cruz", "Carla Reyes"};
+        int[] starterScores = {92, 60, 78};
+
+        for (int i = 0; i < starterNames.length; i++) {
+            names.add(starterNames[i]);
+            scores.add(starterScores[i]);
+        }
+        System.out.println("Names : " + names);
+        System.out.println("Scores: " + scores);
+        viewAll(names, scores);
+
+        // ---------- Week 2 Topic 2: ArrayList methods (4-parameter and 3-parameter versions) ----
+        showHeading("A2. Add, search, update, remove");
+        addStudent(names, scores, "Dina Lim", 88);    // valid
+        addStudent(names, scores, "Ben Cruz", 70);    // duplicate
+        addStudent(names, scores, "Eli Tan", 150);    // invalid score
+        searchStudent(names, scores, "Carla Reyes");
+        searchStudent(names, scores, "Zed Cruz");
+        updateScore(names, scores, "Carla Reyes", 85);
+        removeStudent(names, scores, "Ben Cruz");
+        viewAll(names, scores);
+
+        // ---------- Week 4-5: methods with return values ----------
+        showHeading("A3. Summary");
+        showSummary(names, scores);
+
+        // ---------- Week 3: file handling ----------
+        showHeading("A4. File handling");
+        saveToFile(names, scores);
+        System.out.println("Contents of " + getDataFileName() + " (name line, then score line):");
+        showLines(readFromFile(getDataFileName()));
+
+        int loaded = loadFromFile(names, scores);
+        System.out.println("Loaded " + loaded + " record(s) back into the lists.");
+
+        exportReport(names, scores);
+        appendToFile(getReportFileName(), "Prepared by StudentRecordsSlides");
+        System.out.println("Contents of " + getReportFileName() + ":");
+        showLines(readFromFile(getReportFileName()));
+
+        copyInUppercase(getReportFileName(), "report_upper.txt");
+        System.out.println("First lines of report_upper.txt:");
+        ArrayList<String> upperLines = readFromFile("report_upper.txt");
+        System.out.println("   " + upperLines.get(0));
+        System.out.println("   " + upperLines.get(2));
+
+        System.out.println("Reading a file that does not exist:");
+        ArrayList<String> missing = readFromFile("missing.txt");
+        System.out.println("Lines read: " + missing.size());
+
+        // ---------- Week 6: recursion ----------
+        showHeading("A5. Recursion");
+        countdown(3);
+        System.out.println("5! = " + factorial(5));
+        System.out.println("sum(4) = " + sum(4));
+        System.out.println("Total (recursive): " + calculateTotal(scores, 0));
+        System.out.println("Total (loop)     : " + calculateTotal(scores));
+
+        // =================================================================
+        //  PART B: USER INPUT (the user types the values)
+        //  The lists keep the students from Part A, so the user can change them.
+        // =================================================================
+        showHeading("B. YOUR TURN: user input");
+
+        int choice;
+        do {
+            showMenu();
+            choice = readInt("Choose: ");
+
+            switch (choice) {
+                case 1: addStudent(names, scores);      break;
+                case 2: viewAll(names, scores);         break;
+                case 3: searchStudent(names, scores);   break;
+                case 4: updateScore(names, scores);     break;
+                case 5: removeStudent(names, scores);   break;
+                case 6: showSummary(names, scores);     break;
+                case 7: saveToFile(names, scores);      break;
+                case 8: loadMenu(names, scores);        break;
+                case 9: exportReport(names, scores);    break;
+                case 10: recursionLab(scores);          break;
+                case 0: choice = confirmExit(names, scores); break;
+                default: System.out.println("Invalid choice. Enter 0 to 10.");
+            }
+        } while (choice != 0);
+
+        System.out.println("Goodbye!");
+        sc.close();
+    }
+}
